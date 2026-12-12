@@ -1,23 +1,21 @@
-"""Проверка веб-интерфейса на конфигурации ТОР: поднимает сервер и дёргает API.
+"""Проверка веб-интерфейса: поднимает сервер на свободном порту и дёргает API.
 
 Запуск:
-    python tools/smoke_web.py
+    python -m orderproc.smoke
 Печатает результат проверок и завершается кодом 1 при ошибке.
 """
 
 from __future__ import annotations
 
 import json
-import sys
 import threading
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "order_approval" / "src"))
+from .loader import load_configuration
+from .webapp import make_server
 
-from orderproc.loader import load_configuration  # noqa: E402
-from orderproc.webapp import make_server  # noqa: E402
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config_tor"
 
 
 def get(base: str, path: str) -> dict:
@@ -35,7 +33,7 @@ def post(base: str, path: str, payload: dict | None = None) -> dict:
 
 
 def main() -> int:
-    config = load_configuration(ROOT / "order_approval" / "config_tor")
+    config = load_configuration(DEFAULT_CONFIG)
     server = make_server(config, "127.0.0.1", 0, quiet=True)
     port = server.server_address[1]
     base = f"http://127.0.0.1:{port}"
@@ -59,10 +57,10 @@ def main() -> int:
         r = post(base, "/api/command",
                  {"type": "start", "user": "morozov", "object": "pump-n1"})
         assert r["entries"][-1]["result"] == "accepted"
-        r = post(base, "/api/command",
-                 {"type": "start", "user": "ilyin", "object": "motor-ed41"})
-        r = post(base, "/api/command",
-                 {"type": "start", "user": "morozov", "object": "bearing-pu01"})
+        post(base, "/api/command",
+             {"type": "start", "user": "ilyin", "object": "motor-ed41"})
+        post(base, "/api/command",
+             {"type": "start", "user": "morozov", "object": "bearing-pu01"})
         r = post(base, "/api/command",
                  {"type": "action", "user": "morozov", "object": "pump-n1",
                   "action": "start_maintenance"})
@@ -85,7 +83,6 @@ def main() -> int:
         assert r["state"]["processes"]["pump-n1"]["state"] == "operating"
         print("OK  POST /api/command — приёмка вернула агрегат в эксплуатацию")
 
-        # Сброс.
         r = post(base, "/api/reset")
         assert r["state"]["processes"] == {} and r["state"]["log"] == []
         print("OK  POST /api/reset — состояние сброшено")

@@ -9,7 +9,7 @@
     python launch.py demo       # сразу: демонстрация журнала ТОР
     python launch.py tests      # сразу: автотесты
     python launch.py web        # сразу: веб-интерфейс
-    python launch.py report     # сразу: пересобрать отчёт
+    python launch.py smoke      # сразу: проверка веб-API
 """
 
 from __future__ import annotations
@@ -20,8 +20,6 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent      # order_approval/
-ROOT = HERE.parent                          # корень проекта
-TOOLS = ROOT / "tools"
 SRC = HERE / "src"
 
 # Общее окружение для дочерних процессов: UTF-8 и путь к пакету orderproc.
@@ -61,29 +59,7 @@ def web() -> None:
 
 def smoke() -> None:
     """Проверка веб-API без браузера."""
-    _run([str(TOOLS / "smoke_web.py")], cwd=ROOT)
-
-
-def listings() -> None:
-    """Обновить текстовые листинги для отчёта (тесты и демонстрация)."""
-    _run([str(TOOLS / "make_listings.py")], cwd=ROOT)
-
-
-def screenshots() -> None:
-    """Обновить «скриншоты консоли» для отчёта."""
-    _run([str(TOOLS / "make_screenshots.py")], cwd=ROOT)
-
-
-def report_docx() -> None:
-    """Собрать DOCX-отчёт (использует готовые диаграммы и скриншоты)."""
-    _run([str(TOOLS / "make_report.py")], cwd=ROOT)
-
-
-def report_all() -> None:
-    """Полная пересборка отчёта: листинги → скриншоты → DOCX."""
-    listings()
-    screenshots()
-    report_docx()
+    _run(["-m", "orderproc.smoke"], cwd=HERE)
 
 
 MENU: list[tuple[str, str, object]] = [
@@ -92,10 +68,6 @@ MENU: list[tuple[str, str, object]] = [
     ("web", "Веб-интерфейс на конфигурации ТОР", web),
     ("compat", "Демонстрация 3-1-2 (совместимость)", compat_demo),
     ("smoke", "Проверка веб-API (smoke-тест)", smoke),
-    ("listings", "Отчёт: обновить листинги", listings),
-    ("screens", "Отчёт: обновить скриншоты", screenshots),
-    ("report", "Отчёт: собрать DOCX", report_docx),
-    ("report-all", "Отчёт: пересобрать полностью", report_all),
 ]
 
 BY_KEY = {key: fn for key, _title, fn in MENU}
