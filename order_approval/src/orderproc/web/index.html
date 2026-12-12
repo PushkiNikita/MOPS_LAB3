@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Исполнитель процессов — веб-интерфейс</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #1a2130;
+    --panel-2: #222b3d;
+    --line: #2e3950;
+    --text: #e6ebf5;
+    --muted: #97a3b8;
+    --accent: #4c8dff;
+    --accent-2: #2f6fe0;
+    --ok: #57c88a;
+    --warn: #e0a95c;
+    --err: #e8696d;
+    --shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  header {
+    padding: 14px 22px; background: linear-gradient(90deg,#16233b,#1a2130);
+    border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12.5px; }
+  header .spacer { flex: 1; }
+  .badge {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 3px 10px; font-size: 12px; color: var(--muted);
+  }
+  main {
+    display: grid; grid-template-columns: 340px 1fr; gap: 16px;
+    padding: 16px 22px; align-items: start;
+  }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .card > h2 {
+    margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--muted); padding: 11px 14px; border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+  .card .body { padding: 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  select, input {
+    width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13.5px;
+  }
+  select:focus, input:focus { outline: 2px solid var(--accent-2); }
+  button {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 9px 14px; font-size: 13.5px; cursor: pointer; font-weight: 500;
+  }
+  button:hover { background: var(--accent-2); }
+  button:disabled { background: #38445c; color: #8b96ab; cursor: not-allowed; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  button.ghost:hover { background: var(--panel-2); }
+  button.wide { width: 100%; margin-top: 12px; }
+  .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .actions button { text-align: left; }
+  .state-box {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 10px;
+  }
+  .state-box .big { font-size: 15.5px; font-weight: 600; }
+  .state-box .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); margin-left: 6px;
+  }
+  .pill.ok { color: var(--ok); border-color: #2c6b4a; }
+  .pill.warn { color: var(--warn); border-color: #7a5a26; }
+  .pill.err { color: var(--err); border-color: #7a3236; }
+  .pill.dim { opacity: .7; }
+  .action-block { margin-bottom: 12px; }
+  .action-block button { width: 100%; text-align: left; }
+  .action-block button.blocked { background: #38445c; color: #8b96ab; }
+  .action-block button.blocked:hover { background: #414f6b; }
+  .action-block button.cond-fail { background: #6b5a2f; }
+  .action-block button.cond-fail:hover { background: #7d6a38; }
+  .roles-hint {
+    font-size: 12px; color: var(--muted); margin-top: 6px;
+    background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 6px; padding: 7px 9px;
+  }
+  .roles-hint.bad { border-left-color: var(--warn); }
+  .roles-hint .who { color: var(--text); }
+  .roles-hint .who b { font-weight: 600; }
+  .roles-hint .lbl { color: var(--muted); }
+  .roles-hint ul { margin: 4px 0 0; padding-left: 18px; }
+  .roles-hint li { margin: 1px 0; }
+  .cond-list { margin: 4px 0 0; padding-left: 18px; }
+  .cond-list li { margin: 2px 0; }
+  .cond { font-family: Consolas, "Cascadia Mono", monospace; font-size: 11.6px; }
+  .cond.off { color: var(--warn); }
+  .cond.ok { color: var(--ok); }
+  .obj-chip {
+    display: inline-block; font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 11.5px; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; margin: 2px 3px 0 0;
+  }
+  .class-row {
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--panel-2); margin-bottom: 8px;
+  }
+  .class-row.cur { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); }
+  .class-row .lbl { display: block; margin-top: 4px; }
+  .kv { font-size: 13px; }
+  .kv dt { color: var(--muted); font-size: 11.5px; margin-top: 8px; }
+  .kv dd { margin: 2px 0 0; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.7px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; }
+  tr.command td { background: transparent; }
+  tr.event td { background: rgba(76,141,255,.07); }
+  .res-ok { color: var(--ok); }
+  .res-warn { color: var(--warn); }
+  .res-err { color: var(--err); }
+  .logwrap { max-height: 460px; overflow: auto; }
+  .empty { color: var(--muted); padding: 8px 2px; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; background: var(--panel-2);
+    border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 10px 14px; box-shadow: var(--shadow);
+    max-width: 420px; opacity: 0; transform: translateY(10px);
+    transition: all .2s ease; pointer-events: none; font-size: 13px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.ok { border-left-color: var(--ok); }
+  .toast.rejected { border-left-color: var(--warn); }
+  .toast.error { border-left-color: var(--err); }
+  .toolbar { display: flex; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .legend { font-size: 11.5px; color: var(--muted); padding: 8px 14px; }
+  .legend b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Исполнитель процессов</h1>
+  <span class="sub">МОиПС · задание 3-1-2 · взаимодействующие процессы</span>
+  <span class="spacer"></span>
+  <span class="badge" id="procCount">процессов: 0</span>
+</header>
+
+<main>
+  <!-- Левая колонка: управление -->
+  <section class="card">
+    <h2>Запуск и действия</h2>
+    <div class="body">
+      <label for="userSel">Пользователь</label>
+      <select id="userSel"></select>
+      <div class="kv" id="userRoles" style="color:var(--muted);font-size:12px;margin-top:4px"></div>
+
+      <label for="objectSel">Объект</label>
+      <select id="objectSel"></select>
+
+      <button class="wide" id="startBtn">Запустить процесс</button>
+
+      <div id="stateArea" style="margin-top:14px"></div>
+      <div class="actions" id="actionsArea"></div>
+
+      <button class="wide ghost" id="resetBtn">Сбросить процессы</button>
+    </div>
+  </section>
+
+  <!-- Правая колонка -->
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <h2>Объект и связи</h2>
+      <div class="body" id="objectInfo"><div class="empty">Выберите объект.</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Журнал (JSONL)</h2>
+      <div class="toolbar">
+        <button class="ghost" id="saveBtn">Сохранить журнал…</button>
+        <button class="ghost" id="refreshBtn">Обновить</button>
+      </div>
+      <div class="legend">
+        Записи команд: <b>kind=command</b>, записи обработки событий:
+        <b>kind=event</b> (подсвечены, связаны с командой полем <b>cause</b>).
+      </div>
+      <div class="logwrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Команда / событие</th><th>Кто / источник</th>
+                <th>Объект</th><th>До</th><th>После</th><th>Результат</th><th>Причина</th></tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Классы объектов (предметная область)</h2>
+      <div class="legend">
+        <b>Класс</b> задаёт набор параметров и правила процесса. «Тот же класс»
+        означает объекты с одинаковым <span class="mono">class</span> — у них одни
+        и те же параметры и один шаблон процесса.
+      </div>
+      <div class="body" id="classesInfo"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let STATE = null;
+let selectedObject = null;
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function toast(msg, kind) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + (kind || '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast ' + (kind || ''); }, 3800);
+}
+
+function resultLabel(r) {
+  return { accepted: 'выполнено', rejected: 'отказ', error: 'ошибка' }[r] || r;
+}
+function resultClass(r) {
+  return { accepted: 'res-ok', rejected: 'res-warn', error: 'res-err' }[r] || '';
+}
+
+function fmtValue(p) {
+  if (p.is_composition) {
+    const norm = (p.min != null || p.max != null)
+      ? ` (${p.count} шт., норма ${p.min ?? '—'}..${p.max ?? '—'})` : ` (${p.count} шт.)`;
+    return (p.value.length ? '[' + p.value.join(', ') + ']' : '[] (пусто)') + norm;
+  }
+  return p.value === null ? 'null' : String(p.value);
+}
+
+function currentUser() {
+  return STATE.users.find(u => u.id === $('userSel').value);
+}
+
+function renderUsers() {
+  const sel = $('userSel');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  for (const u of STATE.users) {
+    const o = document.createElement('option');
+    o.value = u.id;
+    o.textContent = `${u.id} — ${u.name}`;
+    sel.appendChild(o);
+  }
+  if (prev) sel.value = prev;
+  renderRoles();
+}
+function renderRoles() {
+  const u = currentUser();
+  if (!u) { $('userRoles').textContent = ''; return; }
+  const titles = STATE.role_titles || {};
+  const shown = u.roles.map(r => titles[r] ? `${titles[r]} (${r})` : r);
+  $('userRoles').textContent = 'роли: ' + (shown.join(', ') || '—');
+}
+
+function renderObjects() {
+  const sel = $('objectSel');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  const withTpl = STATE.objects.filter(o => o.has_template);
+  const others = STATE.objects.filter(o => !o.has_template);
+  const add = (list, grpLabel) => {
+    if (!list.length) return;
+    const g = document.createElement('optgroup');
+    g.label = grpLabel;
+    for (const o of list) {
+      const opt = document.createElement('option');
+      opt.value = o.id;
+      opt.textContent = `${o.id}  (${o.class_title})`;
+      g.appendChild(opt);
+    }
+    sel.appendChild(g);
+  };
+  add(withTpl, 'С шаблоном процесса');
+  add(others, 'Без шаблона (только состав)');
+  if (prev && STATE.objects.some(o => o.id === prev)) sel.value = prev;
+  else if (withTpl.length) sel.value = withTpl[0].id;
+  selectedObject = sel.value;
+}
+
+function renderState() {
+  const oid = $('objectSel').value;
+  const proc = STATE.processes[oid];
+  const obj = STATE.objects.find(o => o.id === oid);
+  const hasTpl = obj && obj.has_template;
+  const area = $('stateArea');
+  const actions = $('actionsArea');
+  actions.innerHTML = '';
+
+  if (!proc) {
+    const me = currentUser();
+    const startInfo = obj && obj.start_info;
+    const canStart = !!startInfo &&
+      (startInfo.allowed || []).some(u => u.id === (me && me.id));
+    $('startBtn').disabled = !hasTpl || !canStart;
+    if (!hasTpl) {
+      area.innerHTML = `<div class="state-box"><div class="big">Нет шаблона</div>
+         <div class="meta">Для класса «${obj ? obj.class_title : ''}» шаблон процесса не задан.</div></div>`;
+      return;
+    }
+    // Процесс не запущен: показываем, какая роль нужна для запуска и какие ФИО
+    // ей соответствуют.
+    const startHint = renderRoleHint(
+      startInfo, me, [], true, 'Роль для запуска');
+    area.innerHTML = `<div class="state-box"><div class="big">Процесс не запущен</div>
+       <div class="meta">${
+         canStart ? 'Нажмите «Запустить процесс».'
+                  : 'У вас нет роли для запуска процесса — см. подсказку ниже.'
+       }</div></div>`;
+    actions.appendChild(startHint);
+    return;
+  }
+  $('startBtn').disabled = true;
+  const finalPill = proc.final ? '<span class="pill warn">конечное</span>' : '';
+  area.innerHTML = `
+    <div class="state-box">
+      <div class="big">${proc.state_title}${finalPill}</div>
+      <div class="meta mono">состояние: ${proc.state} · шаблон: ${proc.process || '—'}</div>
+      <div class="meta">последнее действие: <b>${proc.last_action || '—'}</b></div>
+    </div>`;
+  if (proc.final) {
+    actions.innerHTML = `<div class="empty">Процесс завершён; действия не выполняются.</div>`;
+    return;
+  }
+  if (!proc.actions.length) {
+    actions.innerHTML = `<div class="empty">В текущем состоянии действий нет.</div>`;
+    return;
+  }
+  const me = currentUser();
+  for (const a of proc.actions) {
+    const conds = a.conditions || [];
+    const condOk = a.condition_satisfied;
+
+    const block = document.createElement('div');
+    block.className = 'action-block';
+
+    const b = document.createElement('button');
+    b.textContent = a.title && a.title !== a.id ? `${a.title} (${a.id})` : a.id;
+    b.onclick = () => runAction(a.id);
+    const allowedIds = new Set((a.allowed || []).map(u => u.id));
+    const iCan = allowedIds.has(me && me.id);
+    if (!iCan) b.classList.add('blocked');
+    else if (conds.length && !condOk) b.classList.add('cond-fail');
+    block.appendChild(b);
+    block.appendChild(renderRoleHint(a, me, conds, condOk));
+    actions.appendChild(block);
+  }
+}
+
+// Подсказка о ролях (какая роль нужна и какие ФИО ей соответствуют) и, при
+// необходимости, об условиях перехода. Возвращает готовый DOM-узел.
+// label — префикс («Требуются роли» для действий, «Для запуска процесса» и т. п.).
+function renderRoleHint(info, me, conds, condOk, label) {
+  conds = conds || [];
+  label = label || 'Требуются роли';
+  const required = (info && info.required_roles) || [];
+  const reqText = required.map(r => `${r.title} (${r.id})`).join(', ') || '—';
+  const allowedIds = new Set(((info && info.allowed) || []).map(u => u.id));
+  const iCan = allowedIds.has(me && me.id);
+  const hint = document.createElement('div');
+  hint.className = 'roles-hint' + (iCan ? '' : ' bad');
+
+  // Условия перехода (если заданы): что должно быть выполнено, чтобы пройти,
+  // и какие объекты тому условию уже удовлетворяют.
+  let condHtml = '';
+  if (conds.length) {
+    const items = conds.map(c =>
+      `<li>→ «${c.target_title}»: <span class="cond ${condOk ? 'ok' : 'off'}">${c.description}</span></li>`
+    ).join('');
+    let suitableHtml = '';
+    const suitable = (info && info.suitable_objects) || [];
+    if (!condOk && suitable.length) {
+      const chips = suitable.map(id => `<span class="obj-chip">${id}</span>`).join(' ');
+      const cls = info.suitable_class;
+      const clsText = cls ? `«${cls.title}» (${cls.id})` : 'тот же класс';
+      suitableHtml =
+        `<div style="margin-top:6px"><span class="lbl">Подходят объекты того же класса</span> ` +
+        `${clsText}<span class="lbl"> — то есть объекты с таким же набором параметров ` +
+        `и правилами; у них условие перехода уже выполняется:</span> ` +
+        chips + `</div>`;
+    }
+    condHtml =
+      `<div style="margin-top:6px"><span class="lbl">` +
+      (condOk ? 'Условие выполнено' : 'Условие не выполнено — нужно:') +
+      `</span></div>` +
+      (condOk ? '' : `<ul class="cond-list">${items}</ul>`) +
+      suitableHtml;
+  }
+
+  if (iCan) {
+    hint.innerHTML =
+      `<span class="lbl">${label}:</span> ${reqText}` +
+      ` <span class="lbl">· доступно вам</span>` + condHtml;
+  } else {
+    const whoList = ((info && info.allowed) || [])
+      .map(u => `<li><span class="who"><b>${u.name || u.id}</b></span> <span class="lbl">(${u.id}) — ${u.roles.join(', ')}</span></li>`)
+      .join('');
+    hint.innerHTML =
+      `<span class="lbl">Недоступно вам: требуются роли</span> ${reqText}.` +
+      `<div style="margin-top:4px"><span class="lbl">Могут выполнить:</span></div>` +
+      (whoList ? `<ul>${whoList}</ul>` : `<div>нет пользователей с нужной ролью</div>`) +
+      condHtml;
+  }
+  return hint;
+}
+
+function renderObjectInfo() {
+  const oid = $('objectSel').value;
+  const obj = STATE.objects.find(o => o.id === oid);
+  const box = $('objectInfo');
+  if (!obj) { box.innerHTML = '<div class="empty">Выберите объект.</div>'; return; }
+  let html = `<dl class="kv">
+    <dt>Идентификатор</dt><dd class="mono">${obj.id}</dd>
+    <dt>Класс</dt><dd>${obj.class_title} <span class="pill">${obj.class_id}</span></dd>
+  </dl>`;
+  if (obj.params.length) {
+    html += '<dl class="kv">';
+    for (const p of obj.params) {
+      html += `<dt>${p.id} — ${p.title || ''} <span class="pill">${p.type}</span></dt>
+               <dd class="mono">${fmtValue(p)}</dd>`;
+    }
+    html += '</dl>';
+  }
+  const linkNames = Object.keys(obj.links || {});
+  if (linkNames.length) {
+    html += '<dl class="kv"><dt>Связи</dt>';
+    for (const n of linkNames) {
+      const refs = obj.links[n];
+      html += `<dd class="mono">${n}: ${refs.length ? '[' + refs.join(', ') + ']' : '[] (пусто)'}</dd>`;
+    }
+    html += '</dl>';
+  } else {
+    html += '<div class="empty" style="margin-top:8px">Связей нет.</div>';
+  }
+  box.innerHTML = html;
+}
+
+function renderLog() {
+  const body = $('logBody');
+  body.innerHTML = '';
+  if (!STATE.log.length) {
+    body.innerHTML = '<tr><td colspan="8" class="empty">Журнал пуст.</td></tr>';
+    return;
+  }
+  STATE.log.forEach((e, i) => {
+    const tr = document.createElement('tr');
+    tr.className = e.kind === 'event' ? 'event' : 'command';
+    let cmd, who;
+    if (e.kind === 'event') {
+      cmd = `event ${e.event}`;
+      who = `${e.source} →`;
+    } else {
+      const c = e.command || {};
+      cmd = c.type + (c.action ? ' ' + c.action : '');
+      who = e.user;
+    }
+    const rl = resultLabel(e.result);
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td class="mono">${cmd}</td>
+      <td>${who ?? ''}</td>
+      <td class="mono">${e.object ?? ''}</td>
+      <td class="mono">${e.state_before ?? '—'}</td>
+      <td class="mono">${e.state_after ?? '—'}</td>
+      <td class="${resultClass(e.result)}">${rl}</td>
+      <td>${e.reason || ''}</td>`;
+    body.appendChild(tr);
+  });
+  $('procCount').textContent = 'процессов: ' + Object.keys(STATE.processes).length;
+}
+
+function renderClasses() {
+  const box = $('classesInfo');
+  const classes = STATE.classes || [];
+  if (!classes.length) { box.innerHTML = '<div class="empty">Классы не заданы.</div>'; return; }
+  // Подсветим класс текущего выбранного объекта.
+  const curObj = STATE.objects.find(o => o.id === $('objectSel').value);
+  const curClass = curObj ? curObj.class_id : null;
+  let html = '';
+  for (const c of classes) {
+    const isCur = c.id === curClass;
+    html += `<div class="class-row${isCur ? ' cur' : ''}">
+      <div><b>${c.title}</b> <span class="pill">${c.id}</span>` +
+      (isCur ? ' <span class="pill ok">выбран сейчас</span>' : '') + `</div>
+      <div class="lbl">параметров: ${c.param_count} · объектов: ${c.objects} · ` +
+      (c.has_template
+        ? `шаблон процесса: ${c.process_title}`
+        : 'без шаблона (только входит в состав других)') +
+      `</div></div>`;
+  }
+  box.innerHTML = html;
+}
+
+function renderAll() {
+  renderUsers();
+  renderObjects();
+  renderState();
+  renderObjectInfo();
+  renderClasses();
+  renderLog();
+}
+
+async function loadState() {
+  STATE = await api('/api/state');
+  renderAll();
+}
+
+async function runAction(actionId) {
+  const message = {
+    type: 'action', user: $('userSel').value,
+    object: $('objectSel').value, action: actionId,
+  };
+  await send(message);
+}
+
+async function send(message) {
+  try {
+    const data = await api('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(message),
+    });
+    STATE = data.state;
+    renderAll();
+    showToast(data.entries);
+  } catch (e) {
+    toast('Ошибка: ' + e.message, 'error');
+  }
+}
+
+function showToast(entries) {
+  if (!entries || !entries.length) return;
+  const last = entries[entries.length - 1];
+  const kind = last.result;
+  let text;
+  if (last.kind === 'event') {
+    text = `Событие ${last.event}: ${last.source} → ${last.object} — ${resultLabel(last.result)}`;
+  } else {
+    text = `${resultLabel(last.result)}${last.reason ? ': ' + last.reason : ''}`;
+  }
+  // Если командой порождены события, добавляем их число.
+  const evs = entries.filter(e => e.kind === 'event').length;
+  if (evs && last.kind === 'command') text += ` · событий: ${evs}`;
+  toast(text, kind);
+}
+
+// --- обработчики ------------------------------------------------------------
+$('userSel').addEventListener('change', () => {
+  renderRoles();
+  renderState();  // доступность кнопок действий зависит от выбранного пользователя
+});
+$('objectSel').addEventListener('change', () => {
+  selectedObject = $('objectSel').value;
+  renderState(); renderObjectInfo(); renderClasses();
+});
+$('startBtn').addEventListener('click', () => send({
+  type: 'start', user: $('userSel').value, object: $('objectSel').value,
+}));
+$('resetBtn').addEventListener('click', async () => {
+  try {
+    const data = await api('/api/reset', { method: 'POST' });
+    STATE = data.state;
+    renderAll();
+    toast('Состояние сброшено.', 'ok');
+  } catch (e) { toast('Ошибка: ' + e.message, 'error'); }
+});
+$('refreshBtn').addEventListener('click', loadState);
+$('saveBtn').addEventListener('click', () => {
+  const text = STATE.log.map(e => JSON.stringify(e)).join('\n') + (STATE.log.length ? '\n' : '');
+  const blob = new Blob([text], { type: 'application/x-ndjson' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'log_web.jsonl';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+loadState().catch(e => toast('Не удалось загрузить состояние: ' + e.message, 'error'));
+</script>
+</body>
+</html>

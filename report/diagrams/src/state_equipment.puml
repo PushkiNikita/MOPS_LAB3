@@ -1,0 +1,40 @@
+@startuml state_equipment
+title Диаграмма состояний процесса «Эксплуатация и ТОиР агрегата»
+
+skinparam state {
+  BackgroundColor #EEF3FB
+  BorderColor #33507A
+  ArrowColor #33507A
+}
+skinparam shadowing false
+
+[*] --> operating
+
+state "В эксплуатации" as operating
+state "Проведение ТОиР и устранение дефектов" as maintenance
+state "Проверка оборудования" as inspection
+state "Выведен из эксплуатации" as decommissioned
+
+operating --> maintenance : start_maintenance\n/ emit maintenance_started узлам
+operating --> decommissioned : decommission (проверяющий)
+maintenance --> maintenance : record_defect / set casing_temp (meta)
+maintenance --> maintenance : fix_defect / set casing_temp (meta)
+maintenance --> inspection : sign_work (исполнитель)
+inspection --> maintenance : return_defects / emit recheck_required узлам
+inspection --> operating : sign_check\n[параметры агрегата и ВСЕ узлы в норме,\nlast_action узлов = bench_test]
+operating --> maintenance : событие node_fault (сбой узла)
+inspection --> maintenance : событие node_fault (сбой узла)
+
+decommissioned --> [*]
+
+note right of inspection
+  Условие приёмки проверяет:
+  1) рег. № задан, температура корпуса
+     в допуске подкласса (насос ≤ 60,
+     компрессор ≤ 80), число узлов в норме;
+  2) каждый узел состава в состоянии
+     serviceable и last_action = bench_test.
+  Проверка идёт по параметрам-составам
+  motors / bearings (строгая композиция).
+end note
+@enduml

@@ -1,0 +1,40 @@
+# Шаблон процесса «Проверка фирмы-заказчика» (задание 3-1-2).
+# Привязан к точному классу firm.
+#
+# Процесс заказчика: проверяющий проверяет фирму (approve) либо назначает
+# повторную проверку (revise). Действие revise порождает событие
+# customer_changed всем заказам из связи orders у фирмы — это ИСТОЧНИК события,
+# описанного в шаблоне supply_order_approval.
+
+process: customer_check
+title: Проверка фирмы-заказчика
+class: firm
+create_roles: [inspector]
+
+actions:
+  - id: approve
+    title: Заказчик проверен
+  - id: revise
+    title: Назначить повторную проверку
+
+states:
+  - id: checking
+    title: Проверка заказчика
+    initial: true
+    roles: [inspector]
+  - id: verified
+    title: Заказчик проверен
+    roles: [inspector]
+
+transitions:
+  - from: checking
+    action: approve
+    to: verified
+  # Повторная проверка: фирма возвращается в checking и уведомляет свои заказы
+  # событием customer_changed (связь orders у объекта-источника).
+  - from: verified
+    action: revise
+    to: checking
+    emit:
+      - event: customer_changed
+        to: orders

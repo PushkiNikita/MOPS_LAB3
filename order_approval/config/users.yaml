@@ -1,0 +1,63 @@
+# Роли и пользователи.
+# У пользователя одна или несколько ролей; для разрешения операции достаточно
+# одной подходящей роли. Аутентификация не требуется: пользователь указан в команде.
+#
+# Задание 3-1-2 добавляет роль inspector (проверяющий фирмы-заказчика) для
+# процесса проверки заказчика (customer_check).
+
+roles:
+  - id: manager
+    title: Менеджер
+  - id: inspector
+    title: Проверяющий заказчиков
+  - id: technologist
+    title: Технолог
+  - id: economist
+    title: Экономист
+  - id: financier
+    title: Финансист
+  - id: procurement
+    title: Снабженец
+  - id: lawyer
+    title: Юрист
+  - id: director
+    title: Руководитель
+  - id: nemosh
+    title: Ничего не может
+
+users:
+  - id: smirnov
+    name: Смирнов С. С.
+    roles: [technologist]
+  - id: kuznetsov
+    name: Кузнецов К. К.
+    roles: [manager]
+  - id: popova
+    name: Попова П. П.
+    roles: [economist]
+  - id: volkova
+    name: Волкова В. В.
+    roles: [financier]
+  - id: orlov
+    name: Орлов О. О.
+    roles: [procurement]
+  - id: belova
+    name: Белова Б. Б.
+    roles: [lawyer]
+  - id: sokolov
+    name: Соколов С. С.
+    roles: [director]
+  - id: morozov
+    name: Морозов М. М.
+    roles: [director, financier] # одновременно несколько ролей
+  # Проверяющий фирмы-заказчика (процесс customer_check, задание 3-1-2).
+  - id: fedorov
+    name: Фёдоров Ф. Ф.
+    roles: [inspector]
+  - id: Nikita
+    name: Дудин Н.О.
+    roles: [nemosh]
+  - id: gusev
+    name: Гусев Г. Г.
+    # Пользователь со всеми ролями: может выполнить любой шаг процесса.
+    roles: [manager, inspector, technologist, economist, financier, procurement, lawyer, director]

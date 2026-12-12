@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Журналы демонстрационных запусков
+*.jsonl
+!demo/commands.jsonl
+!demo/tor_commands.jsonl
+
+# Листинги для отчёта (генерируются tools/make_listings.py)
+report_demo.txt
+report_tests.txt
+report_tor_demo.txt

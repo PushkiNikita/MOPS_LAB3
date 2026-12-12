@@ -1,0 +1,98 @@
+# Классы предметной области.
+# Реализуемый механизм объектной модели: СОСТАВНОСТЬ (композиция).
+# Наследование (parent) не используется, поэтому параметры каждого класса
+# перечислены явно и полностью.
+#
+# Параметры описываются данными:
+#   id            — идентификатор параметра;
+#   title         — человекочитаемое название;
+#   type          — integer | decimal | string | <id класса> (параметр-состав);
+#   min/max       — необязательные числовые границы скалярного параметра;
+#   default       — необязательное значение по умолчанию (пропущенное поле);
+#   quantity_min  — нижняя граница количества для параметра-состава;
+#   quantity_max  — верхняя граница количества для параметра-состава.
+#
+# Задание 3-1-2 добавляет классы firm и supply_order. Связи между объектами
+# (заказ -> фирма-заказчик) задаются в objects.yaml блоком links и НЕ
+# объявляются здесь как параметры класса.
+
+classes:
+  - id: customer_order
+    title: Заказ клиента
+    parameters:
+      - id: number
+        title: Номер заказа
+        type: string
+      - id: amount
+        title: Сумма заказа, руб.
+        type: decimal
+        min: 0
+        max: 1000000
+        default: 0
+      - id: priority
+        title: Приоритет
+        type: string
+        default: normal
+      # Параметр-состав: ссылки на объекты класса unit.
+      - id: units
+        title: Сборочные единицы
+        type: unit
+        quantity_min: 1
+        quantity_max: 4
+
+  - id: unit
+    title: Сборочная единица
+    parameters:
+      - id: designation
+        title: Обозначение
+        type: string
+        default: "UNIT-01"
+      - id: weight
+        title: Масса, кг
+        type: decimal
+        min: 0
+        max: 1000
+        default: 10
+      # Параметр-состав: ссылки на объекты класса component.
+      - id: components
+        title: Комплектующие
+        type: component
+        quantity_min: 1
+        quantity_max: 6
+
+  - id: component
+    title: Комплектующее изделие
+    parameters:
+      - id: designation
+        title: Обозначение
+        type: string
+        default: "COMP-01"
+      - id: cost
+        title: Стоимость, руб.
+        type: decimal
+        min: 0
+        max: 100000
+        default: 100
+
+  # --- Новые классы задания 3-1-2 (взаимодействующие процессы) ---
+
+  - id: firm
+    title: Фирма-заказчик
+    parameters:
+      - id: name
+        title: Название фирмы
+        type: string
+        default: "Заказчик"
+
+  - id: supply_order
+    title: Заказ на поставку
+    parameters:
+      - id: number
+        title: Номер заказа на поставку
+        type: string
+      - id: amount
+        title: Сумма, руб.
+        type: decimal
+        min: 1
+        max: 100000
+        default: 1

@@ -1,0 +1,95 @@
+# Шаблон процесса узла «Эксплуатация и ревизия электродвигателя» (3-2).
+# Привязан к точному классу electric_motor. Циклический процесс узла.
+#
+# Роль: электромонтёр обслуживает и испытывает приводной электродвигатель.
+# Сбой узла сообщается владельцу событием node_fault по обратной связи owner
+# (создаётся загрузчиком строгой композиции). Приёмка агрегата требует, чтобы
+# последним действием узла было именно bench_test (стендовое испытание), а не
+# простой осмотр — так проверка последнего решения решает задачу предметной
+# области. Изменение замера изоляции (было → стало) попадает в журнал через
+# блок set с источником значения из метаданных команды.
+
+process: motor_operation
+title: Эксплуатация и ревизия электродвигателя
+class: electric_motor
+create_roles: [electrician]
+
+actions:
+  - id: record_fault
+    title: Зафиксировать сбой (замер изоляции)
+  - id: take_to_repair
+    title: Взять в ревизию
+  - id: repair
+    title: Ремонт (замер изоляции)
+  - id: bench_test
+    title: Стендовое испытание
+  - id: clear_defect
+    title: Дефектов не выявлено
+
+predicates:
+  - id: insulation_ok
+    parameter: insulation
+    operator: in_range
+
+states:
+  - id: serviceable
+    title: Электродвигатель исправен
+    initial: true
+    roles: [electrician]
+  - id: fault
+    title: Неисправен (сбой)
+    roles: [electrician]
+  - id: maintenance
+    title: Ревизия и испытание на стенде
+    roles: [electrician]
+
+transitions:
+  # Сбой: узел фиксирует замер изоляции и сообщает владельцу — агрегат уходит в ТОиР.
+  - from: serviceable
+    action: record_fault
+    to: fault
+    emit:
+      - event: node_fault
+        to: owner
+    set:
+      - param: insulation
+        meta: insulation
+  - from: fault
+    action: take_to_repair
+    to: maintenance
+  # Начало планового ТОиР и повторная ревизия приходят от владельца.
+  - from: serviceable
+    on_event: maintenance_started
+    source: owner
+    to: maintenance
+  - from: serviceable
+    on_event: recheck_required
+    source: owner
+    to: maintenance
+  # Сбойный узел тоже вовлекается в общий ТОиР по событию владельца.
+  - from: fault
+    on_event: maintenance_started
+    source: owner
+    to: maintenance
+  - from: fault
+    on_event: recheck_required
+    source: owner
+    to: maintenance
+  # Устранение дефекта: обновление замера сопротивления изоляции из метаданных.
+  - from: maintenance
+    action: repair
+    to: maintenance
+    set:
+      - param: insulation
+        meta: insulation
+  # Приёмка требует исправного состояния и замера в норме.
+  - from: maintenance
+    action: bench_test
+    to: serviceable
+    condition:
+      - [insulation_ok]
+  - from: maintenance
+    action: clear_defect
+    to: serviceable
+    condition:
+      - [insulation_ok]

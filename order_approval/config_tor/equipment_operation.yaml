@@ -1,0 +1,183 @@
+# Шаблон процесса «Эксплуатация и ТОиР агрегата» (вариант 3, задание 3-2).
+#
+# Привязан к БАЗОВОМУ классу pump_unit и НЕ наследуется, но применяется к
+# объектам обоих подвидов (liquid_pump, gas_compressor) — общий шаблон для
+# подвидов оборудования. Допуск температуры корпуса берётся у конкретного
+# подкласса (предикат temp_in_range: in_range по классу объекта).
+#
+# Процесс ЦИКЛИЧЕСКИЙ: агрегат работает, уходит в ТОиР, проверяется и
+# возвращается в эксплуатацию; конечное состояние — только вывод из эксплуатации.
+#
+# В журнале ГОСТ Р 54982-2012 (Прил. Ц) ДВЕ подписи: исполнитель и проверяющий
+# (ст. механик), который проверяет устранение дефектов и принимает агрегат в
+# работу. Поэтому отдельной роли «лицо, разрешающее пуск» нет: приёмку и допуск в
+# работу выполняет проверяющий (действие sign_check).
+#
+# Взаимодействие с дочерними процессами узлов (электродвигатели, подшипниковые
+# узлы) идёт по строгой композиции:
+#   * агрегат -> узлам: событие maintenance_started (начало ТОиР) и
+#     recheck_required (возврат на ревизию) по параметрам-составам motors/bearings;
+#   * узлы -> агрегату: событие node_fault (сбой узла) по обратной связи owner.
+
+process: equipment_operation
+title: Эксплуатация и ТОиР агрегата
+class: pump_unit
+create_roles: [mechanic]
+
+actions:
+  - id: start_maintenance
+    title: Начать ТОиР
+  - id: record_defect
+    title: Зафиксировать замер (выявленный дефект)
+  - id: fix_defect
+    title: Устранить дефект (замер)
+  - id: sign_work
+    title: Подписать выполнение работ (исполнитель)
+  - id: return_defects
+    title: Вернуть по замечаниям (проверяющий)
+  - id: sign_check
+    title: Принять работу и разрешить пуск (проверяющий)
+  - id: decommission
+    title: Вывести из эксплуатации
+
+predicates:
+  # --- параметры самого агрегата ---
+  - id: has_serial
+    parameter: serial_no
+    operator: filled
+  - id: temp_in_range
+    parameter: casing_temp      # диапазон берётся у подкласса (наследование допусков)
+    operator: in_range
+  - id: motors_count_ok
+    parameter: motors
+    operator: in_range
+  - id: bearings_count_ok
+    parameter: bearings
+    operator: in_range
+  # --- состояние и последнее действие узлов состава (строгая композиция) ---
+  - id: motors_serviceable
+    process: motors
+    field: state
+    operator: '='
+    value: serviceable
+    aggregate: all
+  - id: motors_tested
+    process: motors
+    field: last_action
+    operator: '='
+    value: bench_test
+    aggregate: all
+  - id: bearings_serviceable
+    process: bearings
+    field: state
+    operator: '='
+    value: serviceable
+    aggregate: all
+  - id: bearings_tested
+    process: bearings
+    field: last_action
+    operator: '='
+    value: bench_test
+    aggregate: all
+
+states:
+  - id: operating
+    title: В эксплуатации
+    initial: true
+    roles: [mechanic, inspector]   # ТОиР начинает исполнитель, выводит — проверяющий
+  - id: maintenance
+    title: Проведение ТОиР и устранение дефектов
+    roles: [mechanic]
+  - id: inspection
+    title: Проверка оборудования
+    roles: [inspector]
+  - id: decommissioned
+    title: Выведен из эксплуатации
+    final: true
+
+transitions:
+  # Плановый ТОиР: агрегат уведомляет узлы о начале работ.
+  - from: operating
+    action: start_maintenance
+    to: maintenance
+    emit:
+      - event: maintenance_started
+        to: motors
+      - event: maintenance_started
+        to: bearings
+  - from: operating
+    action: decommission
+    to: decommissioned
+
+  # Фиксация выявленного замера и устранение дефекта (обновление температуры корпуса).
+  - from: maintenance
+    action: record_defect
+    to: maintenance
+    set:
+      - param: casing_temp
+        meta: casing_temp
+  - from: maintenance
+    action: fix_defect
+    to: maintenance
+    set:
+      - param: casing_temp
+        meta: casing_temp
+  - from: maintenance
+    action: sign_work
+    to: inspection
+
+  # Замечания: возврат на доработку и повторная ревизия узлов.
+  - from: inspection
+    action: return_defects
+    to: maintenance
+    emit:
+      - event: recheck_required
+        to: motors
+      - event: recheck_required
+        to: bearings
+  # Приёмка и допуск в работу: параметры агрегата и ВСЕ узлы исправны и прошли стенд.
+  - from: inspection
+    action: sign_check
+    to: operating
+    condition:
+      - [has_serial, temp_in_range, motors_count_ok, bearings_count_ok,
+         motors_serviceable, motors_tested, bearings_serviceable, bearings_tested]
+
+  # Сбой узла автоматически переводит агрегат в ТОиР из любого рабочего состояния
+  # и запускает ревизию всех узлов состава (событие maintenance_started).
+  - from: operating
+    on_event: node_fault
+    source: motors
+    to: maintenance
+    emit:
+      - event: maintenance_started
+        to: motors
+      - event: maintenance_started
+        to: bearings
+  - from: operating
+    on_event: node_fault
+    source: bearings
+    to: maintenance
+    emit:
+      - event: maintenance_started
+        to: motors
+      - event: maintenance_started
+        to: bearings
+  - from: inspection
+    on_event: node_fault
+    source: motors
+    to: maintenance
+    emit:
+      - event: maintenance_started
+        to: motors
+      - event: maintenance_started
+        to: bearings
+  - from: inspection
+    on_event: node_fault
+    source: bearings
+    to: maintenance
+    emit:
+      - event: maintenance_started
+        to: motors
+      - event: maintenance_started
+        to: bearings

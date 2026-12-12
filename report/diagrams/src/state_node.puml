@@ -1,0 +1,33 @@
+@startuml state_node
+title Диаграммы состояний процессов узлов (электродвигатель / подшипниковый узел)
+
+skinparam state {
+  BackgroundColor #EEF3FB
+  BorderColor #33507A
+  ArrowColor #33507A
+}
+skinparam shadowing false
+
+state "Узел: состояние serviceable" as s1
+state "Узел: состояние fault" as s2
+state "Узел: состояние maintenance" as s3
+
+[*] --> s1
+s1 --> s2 : record_fault / set замер (meta)\n/ emit node_fault владельцу
+s2 --> s3 : take_to_repair
+s1 --> s3 : событие maintenance_started /\nrecheck_required (от владельца)
+s2 --> s3 : событие maintenance_started /\nrecheck_required (от владельца)
+s3 --> s3 : repair / set замер (meta)
+s3 --> s1 : bench_test [замер в норме]
+s3 --> s1 : clear_defect [замер в норме]
+
+note bottom of s3
+  В состояние serviceable ведут два действия:
+  простого осмотра (clear_defect) достаточно
+  для обхода, но приёмка агрегата требует
+  именно стендового испытания (bench_test) —
+  проверяется last_action узла.
+  Электродвигатель: замер — изоляция ≥ 5,0 МОм.
+  Подшипниковый узел: замер — вибрация ≤ 4,5 мм/с.
+end note
+@enduml

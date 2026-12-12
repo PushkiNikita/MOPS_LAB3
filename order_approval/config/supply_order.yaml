@@ -1,0 +1,78 @@
+# Шаблон процесса «Согласование заказа на поставку» (задание 3-1-2).
+# Привязан к точному классу supply_order.
+#
+# Демонстрирует СОГЛАСОВАНИЕ ЧЕРЕЗ УСЛОВИЕ: переходы submit и confirm
+# выполняются только при требуемом состоянии и принятом решении связанного
+# процесса проверки заказчика (связь customer) и допустимой сумме.
+# Также демонстрирует ВЗАИМОДЕЙСТВИЕ ЧЕРЕЗ СОБЫТИЕ: переход on_event
+# customer_changed от источника по связи customer возвращает заказ в подготовку.
+
+process: supply_order_approval
+title: Согласование заказа на поставку
+class: supply_order
+create_roles: [manager]
+
+actions:
+  - id: submit
+    title: Отправить на подтверждение
+  - id: confirm
+    title: Подтвердить
+  - id: return
+    title: Вернуть в подготовку
+
+predicates:
+  # Обычный предикат параметра: сумма в диапазоне класса (1…100 000).
+  - id: amount_valid
+    parameter: amount
+    operator: in_range
+  - id: has_number
+    parameter: number
+    operator: filled
+  # Предикат связанного процесса: у фирмы по связи customer процесс в состоянии
+  # verified. Агрегатор all обязателен даже для одного объекта.
+  - id: customer_verified
+    process: customer
+    field: state
+    operator: '='
+    value: verified
+    aggregate: all
+  # Принятое решение связанного процесса: последнее успешное действие approve.
+  - id: customer_approved
+    process: customer
+    field: last_action
+    operator: '='
+    value: approve
+    aggregate: all
+
+states:
+  - id: preparing
+    title: Подготовка
+    initial: true
+    roles: [manager]
+  - id: ready
+    title: Готов к подтверждению
+    roles: [manager]
+  - id: done
+    title: Подтверждён
+    final: true
+
+transitions:
+  - from: preparing
+    action: submit
+    to: ready
+    condition:
+      - [has_number, amount_valid, customer_verified, customer_approved]
+  - from: ready
+    action: confirm
+    to: done
+    condition:
+      - [amount_valid, customer_verified, customer_approved]
+  - from: ready
+    action: return
+    to: preparing
+  # Реакция на событие: заказчик отправляет customer_changed -> заказ возвращается
+  # в подготовку автоматически (без команды менеджера).
+  - from: ready
+    on_event: customer_changed
+    source: customer
+    to: preparing

@@ -1,0 +1,44 @@
+@startuml sequence_tor
+title Взаимодействие процессов: ТОиР агрегата и ревизия узлов
+
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #33507A
+  LifeLineBorderColor #9AA9C0
+  ParticipantBorderColor #33507A
+  ParticipantBackgroundColor #DCE6F4
+}
+
+actor "Исполнитель\n(morozov)" as M
+actor "Электромонтёр\n(ilyin)" as E
+actor "Проверяющий\n(egorov)" as I
+participant "Процесс агрегата\npump-n1" as AGG
+participant "Процесс ЭД\nmotor-ed41" as MOT
+participant "Процесс ПУ\nbearing-pu01" as BRN
+
+M -> AGG : start
+E -> MOT : start
+M -> BRN : start
+M -> AGG : start_maintenance
+activate AGG
+AGG -->> MOT : maintenance_started
+AGG -->> BRN : maintenance_started
+deactivate AGG
+E -> MOT : bench_test (замер изоляции)
+M -> BRN : bench_test (замер вибрации)
+M -> AGG : sign_work
+I -> AGG : sign_check\n[узлы serviceable, last_action = bench_test]
+note right of AGG
+  Условие приёмки выполнено ->
+  агрегат возвращается в operating
+end note
+
+M -> BRN : record_fault (вибрация 6,4)
+activate BRN
+BRN -->> AGG : node_fault
+deactivate BRN
+note right of AGG
+  Сбой узла автоматически выводит
+  агрегат из эксплуатации в ТОиР
+end note
+@enduml

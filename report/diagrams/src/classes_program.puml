@@ -1,0 +1,201 @@
+@startuml classes_program
+title Диаграмма классов программы (с добавлениями 3-2)
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #33507A
+  ArrowColor #33507A
+  HeaderBackgroundColor #DCE6F4
+}
+skinparam package {
+  BackgroundColor #F7F9FC
+  BorderColor #9AA9C0
+}
+skinparam shadowing false
+skinparam linetype ortho
+
+package "Команды (Command) и журнал (DI)" #F3F6FA {
+  class ProcessService {
+    +send(message) : dict
+    +recent : list
+    -_drain_events() : void
+  }
+  interface Command {
+    +execute(engine, cause) : ProcessInstance
+  }
+  class Start
+  class Action {
+    action : string
+    meta : dict
+  }
+  interface AuditLog {
+    +write(entry) : void
+  }
+  class JsonLinesLog
+  class MemoryLog
+  ProcessService o-- Command
+  ProcessService --> AuditLog
+  Command <|.. Start
+  Command <|.. Action
+  AuditLog <|.. JsonLinesLog
+  AuditLog <|.. MemoryLog
+}
+
+package "События (3-1-2)" #F1F8F1 {
+  class Event {
+    name : string
+    source : string
+    target : string
+    cause : string
+  }
+  class EventQueue {
+    +put(event) : void
+    +pop() : Event
+    +len : int
+  }
+  EventQueue o-- Event
+}
+
+package "Процессы (табличный автомат)" #FBF6EE {
+  class ProcessEngine {
+    processes : dict
+    events : EventQueue
+    last_changes : list
+    +resolve_template(class_id) : StateMachine
+    +start(user, object_id) : ProcessInstance
+    +act(user, object_id, action, cause, meta) : ProcessInstance
+    +handle_event(event, cause) : ProcessInstance
+    -_apply_sets(transition, obj, meta) : void
+  }
+  class ProcessInstance {
+    object_id : string
+    state : string
+    last_action : string
+  }
+  class Change {
+    object_id : string
+    param : string
+    before : object
+    after : object
+  }
+  class StateMachine {
+    states : dict
+    table : dict
+    event_table : dict
+    +transitions(state, action) : list
+    +event_transitions(state, event) : list
+  }
+  class State {
+    id : string
+    initial : bool
+    final : bool
+    roles : set
+  }
+  class Transition {
+    source : string
+    action : string
+    target : string
+    on_event : string
+    source_link : string
+    emit : list
+    sets : list
+    condition : Expression
+  }
+  class User {
+    id : string
+    roles : set
+  }
+  ProcessEngine o-- ProcessInstance
+  ProcessEngine --> StateMachine
+  ProcessEngine --> User
+  ProcessEngine --> EventQueue
+  ProcessEngine ..> Change
+  StateMachine *-- State
+  StateMachine *-- Transition
+  ProcessInstance ..> State : state
+  Transition --> Expression
+}
+
+package "Предметные данные (Type Object)" #EEF4FB {
+  class ClassRegistry {
+    +params(class_id) : list
+    +param(class_id, param_id) : Param
+    +ancestors(class_id) : list
+    +is_subclass(class_id, ancestor) : bool
+  }
+  class ObjectClass {
+    id : string
+    title : string
+    params : list
+    parent : string
+  }
+  class Param {
+    id : string
+    type : string
+    is_composition : bool
+    strict : bool
+    inverse : string
+  }
+  class Obj {
+    id : string
+    class_id : string
+    values : dict
+    links : dict
+  }
+  ClassRegistry o-- ObjectClass
+  ObjectClass *-- Param
+  ObjectClass --> ObjectClass : parent
+  Obj --> ObjectClass : class_id
+}
+
+package "Условия (Interpreter)" #F3F1FA {
+  abstract class Expression {
+    +eval(obj, ctx) : bool
+  }
+  class Or
+  class And
+  class Not
+  class Always
+  class ParamPredicate {
+    path : string
+    op : string
+    aggregate : Aggregate
+  }
+  class ClassPredicate
+  class ProcessPredicate {
+    link_name : string
+    field : string
+    op : string
+    aggregate : Aggregate
+  }
+  class Context {
+    +find(object_id) : Obj
+    +refs(obj, name) : list
+    +process(object_id) : ProcessInstance
+  }
+  Expression <|-- Or
+  Expression <|-- And
+  Expression <|-- Not
+  Expression <|-- Always
+  Expression <|-- ParamPredicate
+  Expression <|-- ClassPredicate
+  Expression <|-- ProcessPredicate
+  ParamPredicate ..> Aggregate
+  ProcessPredicate ..> Aggregate
+  ProcessPredicate ..> Context
+  Context --> ClassRegistry
+  Context ..> Obj
+}
+
+package "Агрегаторы (Strategy)" #F7F7F2 {
+  interface Aggregate {
+    +apply(results) : bool
+  }
+  class AllAggregate
+  class AnyAggregate
+  Aggregate <|.. AllAggregate
+  Aggregate <|.. AnyAggregate
+}
+
+ObjectClass -[hidden]-> ProcessEngine
+@enduml

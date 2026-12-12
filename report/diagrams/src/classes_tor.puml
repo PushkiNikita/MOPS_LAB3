@@ -1,0 +1,46 @@
+@startuml classes_tor
+title Классы предметной области (журнал ТОР, вариант 3)
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #33507A
+  ArrowColor #33507A
+  HeaderBackgroundColor #DCE6F4
+}
+skinparam shadowing false
+
+class "pump_unit\n(Насосно-компрессорный агрегат СУГ)" as PU {
+  brand : string
+  serial_no : string
+  position : string
+  year : integer
+  casing_temp : decimal
+}
+class "liquid_pump\n(Насос жидкой фазы)" as LP {
+  casing_temp : 0..60
+}
+class "gas_compressor\n(Газовый компрессор)" as GC {
+  casing_temp : 0..80
+}
+class "electric_motor\n(Приводной электродвигатель)" as EM {
+  designation : string
+  insulation : >= 5,0 МОм
+}
+class "bearing_unit\n(Подшипниковый узел вала)" as BU {
+  designation : string
+  vibration : <= 4,5 мм/с
+}
+
+LP --|> PU
+GC --|> PU
+PU "1" *-- "1..2" EM : motors {strict, inverse: owner}
+PU "1" *-- "1..2" BU : bearings {strict, inverse: owner}
+
+note right of PU
+  Наследование: подклассы наследуют паспорт
+  и переопределяют допуск casing_temp.
+  Строгая композиция: узел принадлежит ровно
+  одному агрегату; у узла создаётся обратная
+  связь owner на владельца.
+end note
+@enduml

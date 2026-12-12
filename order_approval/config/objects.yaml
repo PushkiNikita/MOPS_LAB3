@@ -1,0 +1,215 @@
+# Готовые объекты предметной области.
+# Пропущенное скалярное поле получает default из описания класса.
+# Явно указанное null остаётся незаданным даже при наличии default.
+# Незаданный состав трактуется как пустой список.
+
+objects:
+  # --- Комплектующие изделия (простые объекты) ---
+  - id: comp-1
+    class: component
+    values:
+      designation: "COMP-01"
+      cost: 1200
+  - id: comp-2
+    class: component
+    values:
+      designation: "COMP-02"
+      cost: 3400
+  - id: comp-3
+    class: component
+    values:
+      designation: "COMP-03"
+      cost: 800
+  - id: comp-4
+    class: component
+    values:
+      cost: 560 # designation = "COMP-01" по умолчанию
+  - id: comp-5
+    class: component
+    values:
+      designation: "COMP-05"
+      cost: 2500
+  - id: comp-6
+    class: component
+    values:
+      designation: "COMP-06"
+      cost: 700
+  - id: comp-7
+    class: component
+    values:
+      designation: "COMP-07"
+      cost: 1500
+  - id: comp-8
+    class: component
+    values:
+      designation: "COMP-08"
+      cost: 900
+
+  # --- Сборочные единицы (состав: ссылки на комплектующие) ---
+  - id: unit-1
+    class: unit
+    values:
+      designation: "UNIT-A"
+      weight: 120
+      components: [comp-1, comp-2]
+  - id: unit-2
+    class: unit
+    values:
+      designation: "UNIT-B"
+      weight: 250
+      components: [comp-3, comp-4]
+  - id: unit-3
+    class: unit
+    values:
+      weight: 80
+      # designation = "UNIT-01" по умолчанию
+      components: [comp-5, comp-6]
+  - id: unit-bad
+    class: unit
+    values:
+      designation: "UNIT-BAD"
+      # 7 комплектующих при максимуме 6 — проверяется предикатом units_complete
+      components: [comp-1, comp-2, comp-3, comp-4, comp-5, comp-6, comp-7]
+  - id: unit-empty
+    class: unit
+    values:
+      designation: "UNIT-EMPTY"
+      components: []
+
+  # --- Заказы клиента (верхний уровень состава) ---
+  - id: ord-1 # мелкий, обычный -> упрощённое согласование
+    class: customer_order
+    values:
+      number: "ORD-2024-001"
+      amount: 40000
+      priority: normal
+      units: [unit-1]
+  - id: ord-urgent # мелкий и срочный -> вторая группа ДНФ
+    class: customer_order
+    values:
+      number: "ORD-2024-002"
+      amount: 30000
+      priority: urgent
+      units: [unit-2]
+  - id: ord-large # крупный -> полный маршрут до руководителя
+    class: customer_order
+    values:
+      number: "ORD-2024-003"
+      amount: 250000
+      priority: normal
+      units: [unit-1, unit-2]
+  - id: ord-strategic # стратегический -> маршрут до руководителя
+    class: customer_order
+    values:
+      number: "ORD-2024-004"
+      amount: 60000
+      priority: strategic
+      units: [unit-3]
+  - id: ord-incomplete # у unit-bad 7 комплектующих -> отказ на submit
+    class: customer_order
+    values:
+      number: "ORD-2024-005"
+      amount: 20000
+      units: [unit-bad]
+  - id: ord-no-number # number = null -> отказ на submit
+    class: customer_order
+    values:
+      number: null
+      amount: 15000
+      units: [unit-1]
+  - id: ord-empty-units # пустой состав -> отказ на submit
+    class: customer_order
+    values:
+      number: "ORD-2024-007"
+      amount: 10000
+      units: []
+  - id: ord-too-many-units # 5 единиц при максимуме 4 -> отказ на submit
+    class: customer_order
+    values:
+      number: "ORD-2024-008"
+      amount: 10000
+      units: [unit-1, unit-2, unit-3, unit-bad, unit-empty]
+  - id: ord-amount-over # сумма выше max -> отказ на submit
+    class: customer_order
+    values:
+      number: "ORD-2024-009"
+      amount: 2000000
+      units: [unit-1]
+  - id: ord-mid # средняя сумма, обычный приоритет -> снабжение -> руководитель
+    class: customer_order
+    values:
+      number: "ORD-2024-010"
+      amount: 75000
+      priority: normal
+      units: [unit-2]
+  - id: ord-cancel # для демонстрации аннулирования из черновика
+    class: customer_order
+    values:
+      number: "ORD-2024-011"
+      amount: 5000
+      units: [unit-3]
+  - id: ord-allroles # для прогона gusev (все роли)
+    class: customer_order
+    values:
+      number: "ORD-2024-012"
+      amount: 60000
+      priority: normal
+      units: [unit-1]
+  - id: ord-roletest # для демонстрации отказа по роли при запуске
+    class: customer_order
+    values:
+      number: "ORD-2024-013"
+      amount: 10000
+      units: [unit-2]
+
+  # --- Задание 3-1-2: взаимодействующие процессы ---------------------------
+  # Фирма-заказчик (класс firm) и заказ на поставку (класс supply_order)
+  # связаны именованными связями:
+  #   у заказа на поставку связь customer -> [фирма] (кого проверяем);
+  #   у фирмы связь orders -> [заказы] (кому шлём событие customer_changed).
+  # Связи направленные: ссылка order.customer не создаёт обратную.
+
+  - id: firm-1
+    class: firm
+    values:
+      name: "Заказчик № 1"
+    links:
+      orders: [so-1]
+
+  - id: firm-2 # её процесс нужен для отказа доставки незапущенному получателю
+    class: firm
+    values:
+      name: "Заказчик № 2"
+    links:
+      orders: [so-2]
+
+  - id: firm-3 # связь orders пуста: переход с отправкой должен отклониться
+    class: firm
+    values:
+      name: "Заказчик № 3"
+    links:
+      orders: []
+
+  - id: so-1 # основной заказ на поставку: заказчик проверен -> подтверждён
+    class: supply_order
+    values:
+      number: "SO-2024-001"
+      amount: 5000
+    links:
+      customer: [firm-1]
+
+  - id: so-2 # получатель события, процесс которого можно не запускать
+    class: supply_order
+    values:
+      number: "SO-2024-002"
+      amount: 7000
+    links:
+      customer: [firm-2]
+
+  - id: so-3 # сумма выше максимума класса (200 000 > 100 000) -> отказ на submit
+    class: supply_order
+    values:
+      number: "SO-2024-003"
+      amount: 200000
+    links:
+      customer: [firm-1]

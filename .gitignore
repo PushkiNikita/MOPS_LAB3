@@ -1,0 +1,23 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# --- Журналы и листинги демонстрационных запусков ---
+*.jsonl
+!order_approval/demo/commands.jsonl
+!order_approval/demo/tor_commands.jsonl
+order_approval/demo_log.jsonl
+order_approval/tor_log.jsonl
+order_approval/report_demo.txt
+order_approval/report_tests.txt
+order_approval/report_tor_demo.txt
+
+# --- Материалы задания (не нужны для развёртывания) ---
+materials/
+
+# --- Временные файлы Word (~$...) ---
+~$*

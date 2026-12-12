@@ -1,0 +1,81 @@
+# Готовые объекты для журнала ТОР (вариант 3, ГОСТ Р 54982-2012, Прил. Ц).
+# Воспроизводим пять учебных записей журнала:
+#   * насос Н-1 (Corken FD-150, НС-704) — плановое ТО (без дефектов) и
+#     внеплановый ремонт (перегрев корпуса 64 °C -> устранён);
+#   * компрессор К-2 (Corken 291, КМ-319) — текущий ремонт (просадка изоляции
+#     ЭД-55 до 2,1 МОм -> устранена) и плановое ТО (без дефектов);
+#   * насос Н-3 (ЦНГ-70М-1, НС-812) — плановое ТО (без дефектов).
+# Физические узлы (электродвигатели ЭД, подшипниковые узлы ПУ) связаны с
+# агрегатом СТРОГОЙ КОМПОЗИЦИЕЙ: обратная связь owner создаётся загрузчиком.
+#
+# Пропущенное скалярное поле получает default из класса (в т. ч. унаследованный).
+# Явно указанное null остаётся незаданным. Незаданный состав -> пустой список.
+
+objects:
+  # --- Агрегаты оборудования ---
+  - id: pump-n1
+    class: liquid_pump
+    values:
+      brand: "Насос вихревой Corken FD-150"
+      serial_no: "НС-704"
+      position: "Н-1"
+      year: 2021
+      casing_temp: 42            # норма насоса (<= 60); дефект 64 °C появится в ремонте
+      motors: [motor-ed41]
+      bearings: [bearing-pu01]
+
+  - id: comp-k2
+    class: gas_compressor
+    values:
+      brand: "Компрессор поршневой Corken 291"
+      serial_no: "КМ-319"
+      position: "К-2"
+      year: 2020
+      casing_temp: 64            # в норме для компрессора (<= 80)
+      motors: [motor-ed55]
+      bearings: [bearing-pu08]
+
+  - id: pump-n3
+    class: liquid_pump
+    values:
+      brand: "Насос центробежный ЦНГ-70М-1"
+      serial_no: "НС-812"
+      position: "Н-3"
+      year: 2022
+      casing_temp: 38            # без дефектов
+      motors: [motor-ed62]
+      bearings: [bearing-pu14]
+
+  # --- Физические узлы (строгая композиция) ---
+  - id: motor-ed41
+    class: electric_motor
+    values:
+      designation: "ЭД-41"
+      insulation: 28           # в норме (>= 5,0 МОм)
+  - id: bearing-pu01
+    class: bearing_unit
+    values:
+      designation: "ПУ-01"
+      vibration: 2.3           # в норме (<= 4,5 мм/с)
+
+  - id: motor-ed55
+    class: electric_motor
+    values:
+      designation: "ЭД-55"
+      insulation: 35           # норма; дефект 2,1 МОм зафиксируется при сбое и будет устранён
+  - id: bearing-pu08
+    class: bearing_unit
+    values:
+      designation: "ПУ-08"
+      vibration: 3.2
+
+  - id: motor-ed62
+    class: electric_motor
+    values:
+      designation: "ЭД-62"
+      insulation: 35
+  - id: bearing-pu14
+    class: bearing_unit
+    values:
+      designation: "ПУ-14"
+      vibration: 1.9

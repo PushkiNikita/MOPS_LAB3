@@ -1,0 +1,76 @@
+# Демонстрационный сценарий по журналу ТОР (вариант 3, ГОСТ Р 54982-2012, Прил. Ц).
+# Строки, начинающиеся с #, игнорируются. Команды — по одному JSON на строку.
+#
+# Роли:
+#   morozov — mechanic    (ТОиР агрегата, подшипниковые узлы)
+#   ilyin   — electrician (электродвигатели)
+#   egorov  — inspector   (проверяющий — приёмка работы)
+#
+# Связи узлов: строгая композиция. У узла обратная связь owner -> агрегат.
+#
+# ---------------------------------------------------------------------------
+# СТРОКА 1 (плановое ТО-1 насоса Н-1, без дефектов). Запускаем процессы
+# агрегата и узлов, проводим ТОиР, принимаем и возвращаем в работу.
+{"type": "start", "user": "morozov", "object": "pump-n1", "meta": {"plan_date": "2026-02-12", "work": "ТО-1"}}
+{"type": "start", "user": "ilyin", "object": "motor-ed41"}
+{"type": "start", "user": "morozov", "object": "bearing-pu01"}
+# Начало ТОиР: агрегат уведомляет узлы событием maintenance_started.
+{"type": "action", "user": "morozov", "object": "pump-n1", "action": "start_maintenance", "meta": {"plan_date": "2026-02-12", "work": "ТО-1"}}
+# Узлы прошли стендовые испытания.
+{"type": "action", "user": "ilyin", "object": "motor-ed41", "action": "bench_test", "meta": {"insulation": 28}}
+{"type": "action", "user": "morozov", "object": "bearing-pu01", "action": "bench_test", "meta": {"vibration": 2.3}}
+# Исполнитель и проверяющий подписывают работу.
+{"type": "action", "user": "morozov", "object": "pump-n1", "action": "sign_work", "meta": {"work": "ТО-1"}}
+{"type": "action", "user": "egorov", "object": "pump-n1", "action": "sign_check", "meta": {"fact_date": "2026-02-12", "note": "Дефектов не выявлено: температура корпуса 42 C, вибрация 2,3 мм/с, изоляция 28 МОм"}}
+#
+# ---------------------------------------------------------------------------
+# СТРОКА 4 (внеплановый ремонт того же насоса Н-1). Сбой подшипникового узла
+# ПУ-01 (вибрация 6,4 мм/с) автоматически выводит агрегат из эксплуатации и
+# запускает ревизию узлов. Затем: замер перегрева корпуса 64 C, подготовка,
+# замечание проверяющего (возврат на доработку), повторные испытания и приёмка.
+{"type": "action", "user": "morozov", "object": "bearing-pu01", "action": "record_fault", "meta": {"vibration": 6.4}}
+# Фиксация дефекта корпуса и его устранение (замеры «было → стало»).
+{"type": "action", "user": "morozov", "object": "pump-n1", "action": "record_defect", "meta": {"casing_temp": 64}}
+{"type": "action", "user": "morozov", "object": "pump-n1", "action": "fix_defect", "meta": {"casing_temp": 44}}
+{"type": "action", "user": "morozov", "object": "bearing-pu01", "action": "repair", "meta": {"vibration": 2.1}}
+# Узлы проходят стенд, исполнитель подписывает работу.
+{"type": "action", "user": "ilyin", "object": "motor-ed41", "action": "bench_test", "meta": {"insulation": 28}}
+{"type": "action", "user": "morozov", "object": "bearing-pu01", "action": "bench_test", "meta": {"vibration": 2.1}}
+{"type": "action", "user": "morozov", "object": "pump-n1", "action": "sign_work", "meta": {"work": "Внеплановый ремонт"}}
+# Замечание проверяющего: возврат на доработку — узлам уходит recheck_required.
+{"type": "action", "user": "egorov", "object": "pump-n1", "action": "return_defects", "meta": {"note": "Требуется повторное стендовое испытание узлов"}}
+# Повторные испытания узлов и повторная приёмка.
+{"type": "action", "user": "ilyin", "object": "motor-ed41", "action": "bench_test", "meta": {"insulation": 28}}
+{"type": "action", "user": "morozov", "object": "bearing-pu01", "action": "bench_test", "meta": {"vibration": 2.1}}
+{"type": "action", "user": "morozov", "object": "pump-n1", "action": "sign_work", "meta": {"work": "Внеплановый ремонт"}}
+{"type": "action", "user": "egorov", "object": "pump-n1", "action": "sign_check", "meta": {"fact_date": "2026-10-11", "note": "Пружина/узел отрегулированы, повторные испытания пройдены"}}
+#
+# ---------------------------------------------------------------------------
+# СТРОКА 2 (текущий ремонт компрессора К-2). Просадка изоляции ЭД-55 до 2,1 МОм;
+# сбой узла автоматически выводит компрессор из эксплуатации и запускает ТОиР.
+{"type": "start", "user": "morozov", "object": "comp-k2", "meta": {"plan_date": "2026-04-18", "work": "Текущий ремонт"}}
+{"type": "start", "user": "ilyin", "object": "motor-ed55"}
+{"type": "start", "user": "morozov", "object": "bearing-pu08"}
+{"type": "action", "user": "ilyin", "object": "motor-ed55", "action": "record_fault", "meta": {"insulation": 2.1}}
+# Ремонт (сушка и пропитка обмотки) и повторное испытание двигателя.
+{"type": "action", "user": "ilyin", "object": "motor-ed55", "action": "repair", "meta": {"insulation": 18.5}}
+{"type": "action", "user": "ilyin", "object": "motor-ed55", "action": "bench_test", "meta": {"insulation": 18.5}}
+{"type": "action", "user": "morozov", "object": "bearing-pu08", "action": "bench_test", "meta": {"vibration": 3.2}}
+{"type": "action", "user": "morozov", "object": "comp-k2", "action": "sign_work", "meta": {"work": "Текущий ремонт"}}
+{"type": "action", "user": "egorov", "object": "comp-k2", "action": "sign_check", "meta": {"fact_date": "2026-04-21", "note": "Изоляция ЭД-55 восстановлена (18,5 МОм)"}}
+#
+# ---------------------------------------------------------------------------
+# СТРОКА 3 (плановое ТО-2 насоса Н-3, работа другого подвида, без дефектов).
+{"type": "start", "user": "morozov", "object": "pump-n3", "meta": {"plan_date": "2026-07-05", "work": "ТО-2"}}
+{"type": "start", "user": "ilyin", "object": "motor-ed62"}
+{"type": "start", "user": "morozov", "object": "bearing-pu14"}
+{"type": "action", "user": "morozov", "object": "pump-n3", "action": "start_maintenance", "meta": {"work": "ТО-2"}}
+{"type": "action", "user": "ilyin", "object": "motor-ed62", "action": "bench_test", "meta": {"insulation": 35}}
+{"type": "action", "user": "morozov", "object": "bearing-pu14", "action": "bench_test", "meta": {"vibration": 1.9}}
+{"type": "action", "user": "morozov", "object": "pump-n3", "action": "sign_work", "meta": {"work": "ТО-2"}}
+{"type": "action", "user": "egorov", "object": "pump-n3", "action": "sign_check", "meta": {"fact_date": "2026-07-05", "note": "Дефектов не выявлено"}}
+#
+# ---------------------------------------------------------------------------
+# НЕГАТИВНЫЙ СЦЕНАРИЙ. Отказ по роли: у dudin нет ни одной рабочей роли,
+# поэтому действие start_maintenance над работающим насосом Н-3 отклоняется.
+{"type": "action", "user": "dudin", "object": "pump-n3", "action": "start_maintenance"}

@@ -1,0 +1,87 @@
+# Шаблон процесса узла «Эксплуатация и ревизия подшипникового узла» (3-2).
+# Привязан к точному классу bearing_unit. Циклический процесс узла.
+#
+# Роль: слесарь-ремонтник обслуживает подшипниковый узел вала и испытывает его
+# на стенде. Сбой сообщается владельцу событием node_fault по связи owner.
+# Приёмка агрегата требует последнего действия bench_test; изменение замера
+# вибрации (было → стало) попадает в журнал через блок set.
+
+process: bearing_operation
+title: Эксплуатация и ревизия подшипникового узла
+class: bearing_unit
+create_roles: [mechanic]
+
+actions:
+  - id: record_fault
+    title: Зафиксировать сбой (замер вибрации)
+  - id: take_to_repair
+    title: Взять в ревизию
+  - id: repair
+    title: Ремонт (замер вибрации)
+  - id: bench_test
+    title: Стендовое испытание
+  - id: clear_defect
+    title: Дефектов не выявлено
+
+predicates:
+  - id: vibration_ok
+    parameter: vibration
+    operator: in_range
+
+states:
+  - id: serviceable
+    title: Подшипниковый узел исправен
+    initial: true
+    roles: [mechanic]
+  - id: fault
+    title: Неисправен (сбой)
+    roles: [mechanic]
+  - id: maintenance
+    title: Ревизия и испытание на стенде
+    roles: [mechanic]
+
+transitions:
+  - from: serviceable
+    action: record_fault
+    to: fault
+    emit:
+      - event: node_fault
+        to: owner
+    set:
+      - param: vibration
+        meta: vibration
+  - from: fault
+    action: take_to_repair
+    to: maintenance
+  - from: serviceable
+    on_event: maintenance_started
+    source: owner
+    to: maintenance
+  - from: serviceable
+    on_event: recheck_required
+    source: owner
+    to: maintenance
+  - from: fault
+    on_event: maintenance_started
+    source: owner
+    to: maintenance
+  - from: fault
+    on_event: recheck_required
+    source: owner
+    to: maintenance
+  - from: maintenance
+    action: repair
+    to: maintenance
+    set:
+      - param: vibration
+        meta: vibration
+  - from: maintenance
+    action: bench_test
+    to: serviceable
+    condition:
+      - [vibration_ok]
+  - from: maintenance
+    action: clear_defect
+    to: serviceable
+    condition:
+      - [vibration_ok]

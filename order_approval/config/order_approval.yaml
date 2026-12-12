@@ -1,0 +1,175 @@
+# Шаблон процесса «Согласование заказа клиента».
+# Шаблон привязан к точному классу объекта (class) и не наследуется.
+process: order_approval
+title: Согласование заказа клиента
+class: customer_order
+create_roles: [manager] # кто может создавать (запускать) процесс
+
+actions:
+  - id: submit
+    title: Отправить
+  - id: confirm
+    title: Подтвердить
+  - id: approve
+    title: Согласовать
+  - id: return
+    title: Вернуть
+  - id: reject
+    title: Отклонить
+  - id: cancel
+    title: Аннулировать
+
+# Предикат параметра: параметр, оператор и (для сравнения) значение.
+# Для параметра-состава во всех сравнениях и в in_range используется КОЛИЧЕСТВО.
+# Путь состав.параметр проверяет параметр объектов состава (один уровень)
+# и требует агрегатор aggregate (all | any).
+predicates:
+  - id: has_number
+    parameter: number
+    operator: filled
+  - id: amount_in_range
+    parameter: amount
+    operator: in_range # диапазон из описания класса: min..max
+  - id: units_count_ok
+    parameter: units
+    operator: in_range # диапазон состава: quantity_min..quantity_max
+  - id: units_complete
+    parameter: units.components # путь к составу вложенных объектов
+    operator: in_range # диапазон состава вложенного класса
+    aggregate: all # истина, если у КАЖДОЙ сборочной единицы число комплектующих в диапазоне
+  - id: small_amount
+    parameter: amount
+    operator: "<="
+    value: 50000
+  - id: is_urgent
+    parameter: priority
+    operator: "="
+    value: urgent
+  - id: is_strategic
+    parameter: priority
+    operator: "="
+    value: strategic
+
+states:
+  - id: draft
+    title: Черновик
+    initial: true
+    roles: [manager]
+  - id: validation
+    title: Проверка комплектности
+    roles: [manager]
+  - id: technical_review
+    title: Техническое согласование
+    roles: [technologist]
+  - id: cost_estimation
+    title: Расчёт стоимости
+    roles: [economist]
+  - id: finance_review
+    title: Финансовое согласование
+    roles: [financier]
+  - id: procurement_review
+    title: Согласование снабжения
+    roles: [procurement]
+  - id: director_approval
+    title: Утверждение руководителем
+    roles: [director]
+  - id: contract_preparation
+    title: Подготовка договора
+    roles: [lawyer]
+  - id: approved
+    title: Согласован
+    final: true
+  - id: rejected
+    title: Отклонён
+    final: true
+
+# Условие — ДНФ: список дизъюнктов («ИЛИ»),
+# дизъюнкт — список предикатов («И»), перед предикатом может стоять not.
+# Переход без условия разрешён всегда.
+transitions:
+  - from: draft
+    action: submit
+    to: validation
+    condition:
+      - [has_number, amount_in_range, units_count_ok, units_complete]
+  - from: draft
+    action: cancel
+    to: rejected
+
+  - from: validation
+    action: confirm
+    to: technical_review
+    condition:
+      - [units_count_ok, units_complete]
+  - from: validation
+    action: return
+    to: draft
+
+  - from: technical_review
+    action: approve
+    to: cost_estimation
+  - from: technical_review
+    action: return
+    to: draft
+  - from: technical_review
+    action: reject
+    to: rejected
+
+  - from: cost_estimation
+    action: approve
+    to: finance_review
+  - from: cost_estimation
+    action: return
+    to: technical_review
+  - from: cost_estimation
+    action: reject
+    to: rejected
+
+  - from: finance_review
+    action: approve
+    to: procurement_review
+  - from: finance_review
+    action: return
+    to: cost_estimation
+  - from: finance_review
+    action: reject
+    to: rejected
+
+  # Упрощённое согласование: (мелкий И НЕ стратегический) ИЛИ (срочный И НЕ стратегический)
+  - from: procurement_review
+    action: approve
+    to: approved
+    condition:
+      - [small_amount, not is_strategic]
+      - [is_urgent, not is_strategic]
+  # Взаимно исключающее условие: стратегический ИЛИ (не мелкий И не срочный).
+  # Получено по законам де Моргана, поэтому два перехода не срабатывают одновременно.
+  - from: procurement_review
+    action: approve
+    to: director_approval
+    condition:
+      - [is_strategic]
+      - [not small_amount, not is_urgent]
+  - from: procurement_review
+    action: return
+    to: finance_review
+  - from: procurement_review
+    action: reject
+    to: rejected
+
+  - from: director_approval
+    action: approve
+    to: contract_preparation
+  - from: director_approval
+    action: return
+    to: procurement_review
+  - from: director_approval
+    action: reject
+    to: rejected
+
+  - from: contract_preparation
+    action: approve
+    to: approved
+  - from: contract_preparation
+    action: return
+    to: director_approval

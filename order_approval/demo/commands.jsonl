@@ -1,0 +1,57 @@
+# Демонстрационный набор команд для задания 3-1-2 (взаимодействующие процессы).
+# Строки, начинающиеся с #, игнорируются.
+#
+# Запуск (Windows PowerShell):
+#   python run_demo.py
+#   (или) $env:PYTHONPATH="src"; python -m orderproc.cli --file demo/commands.jsonl
+#
+# Роли пользователей:
+#   kuznetsov — manager    (запуск заказа на поставку, submit, confirm, return)
+#   fedorov   — inspector  (процесс проверки фирмы-заказчика: approve, revise)
+#
+# Связи объектов:
+#   so-1.customer -> [firm-1];  firm-1.orders -> [so-1]
+#   so-2.customer -> [firm-2];  firm-2.orders -> [so-2]
+#   firm-3.orders -> [] (пустая связь: переход с отправкой отклоняется)
+#
+# ---------------------------------------------------------------------------
+# СЦЕНАРИЙ 1. Согласование через условие: отказ, затем успех после изменения
+#             связанного процесса и повторной команды.
+{"type": "start", "user": "kuznetsov", "object": "so-1"}
+{"type": "start", "user": "fedorov", "object": "firm-1"}
+# Заказчик ещё в checking -> условие связанного процесса ложно.
+{"type": "action", "user": "kuznetsov", "object": "so-1", "action": "submit"}
+# Проверяющий одобряет заказчика -> принятое решение approve.
+{"type": "action", "user": "fedorov", "object": "firm-1", "action": "approve"}
+# Повторная команда менеджера -> заказ переходит в ready.
+{"type": "action", "user": "kuznetsov", "object": "so-1", "action": "submit"}
+#
+# ---------------------------------------------------------------------------
+# СЦЕНАРИЙ 2. Взаимодействие через событие: пока заказ в ready, действие
+#             revise у заказчика порождает customer_changed, который
+#             автоматически возвращает заказ из ready в preparing.
+{"type": "action", "user": "fedorov", "object": "firm-1", "action": "revise"}
+# После события заказ вернулся в preparing; заказчик снова одобрен.
+{"type": "action", "user": "fedorov", "object": "firm-1", "action": "approve"}
+{"type": "action", "user": "kuznetsov", "object": "so-1", "action": "submit"}
+{"type": "action", "user": "kuznetsov", "object": "so-1", "action": "confirm"}
+#
+# ---------------------------------------------------------------------------
+# СЦЕНАРИЙ 3. Отказ доставки незапущенному получателю: источник не откатывается.
+# Процесс firm-2 запущен, а процесс заказа so-2 — НЕТ. Переход revise у firm-2
+# выполняется; событие customer_changed создаётся, но доставка so-2 отклоняется
+# (процесс не запущен). Состояние firm-2 при этом не откатывается.
+{"type": "start", "user": "fedorov", "object": "firm-2"}
+{"type": "action", "user": "fedorov", "object": "firm-2", "action": "approve"}
+{"type": "action", "user": "fedorov", "object": "firm-2", "action": "revise"}
+#
+# ---------------------------------------------------------------------------
+# СЦЕНАРИЙ 4. Пустая связь: переход с отправкой отклоняется, состояние не меняется.
+{"type": "start", "user": "fedorov", "object": "firm-3"}
+{"type": "action", "user": "fedorov", "object": "firm-3", "action": "approve"}
+{"type": "action", "user": "fedorov", "object": "firm-3", "action": "revise"}
+#
+# ---------------------------------------------------------------------------
+# СЦЕНАРИЙ 5. Отказ по условию параметра: сумма выше максимума класса.
+{"type": "start", "user": "kuznetsov", "object": "so-3"}
+{"type": "action", "user": "kuznetsov", "object": "so-3", "action": "submit"}
