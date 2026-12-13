@@ -10,6 +10,7 @@ venv/
 *.jsonl
 !demo/commands.jsonl
 !demo/tor_commands.jsonl
+!demo/tor_finish.jsonl
 
 # Листинги для отчёта (генерируются tools/make_listings.py)
 report_demo.txt

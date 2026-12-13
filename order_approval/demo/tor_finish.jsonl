@@ -1,0 +1,34 @@
+# Сценарий ЗАВЕРШЕНИЯ процесса (агрегат → конечное состояние «Выведен из эксплуатации»).
+# Строки, начинающиеся с #, игнорируются. Команды — по одному JSON на строку.
+#
+# Запуск:
+#   python run_tor_finish.py
+#   (или) python -m orderproc.cli --config config_tor --file demo/tor_finish.jsonl --log tor_finish_log.jsonl
+#
+# Роли:
+#   morozov — mechanic (слесарь-ремонтник: ТОиР агрегата и подшипникового узла)
+#   ilyin   — electrician (электромонтёр: электродвигатель)
+#   egorov  — inspector (проверяющий: приёмка и вывод из эксплуатации)
+#
+# ВАЖНО: процесс АГРЕГАТА циклический — обычное ТОиР возвращает его в
+# «В эксплуатации». В конечное состояние «Выведен из эксплуатации» он попадает
+# ТОЛЬКО по действию decommission из состояния «В эксплуатации».
+# У процессов узлов (ЭД, ПУ) конечного состояния нет — они циклятся.
+
+# --- 1. Запускаем процесс агрегата и процессы его узлов ---
+{"type": "start", "user": "morozov", "object": "pump-n3", "meta": {"plan_date": "2026-07-05", "work": "ТО-2"}}
+{"type": "start", "user": "ilyin", "object": "motor-ed62"}
+{"type": "start", "user": "morozov", "object": "bearing-pu14"}
+
+# --- 2. Проводим ТОиР: агрегат уведомляет узлы событием maintenance_started ---
+{"type": "action", "user": "morozov", "object": "pump-n3", "action": "start_maintenance", "meta": {"work": "ТО-2"}}
+{"type": "action", "user": "ilyin", "object": "motor-ed62", "action": "bench_test", "meta": {"insulation": 35}}
+{"type": "action", "user": "morozov", "object": "bearing-pu14", "action": "bench_test", "meta": {"vibration": 1.9}}
+
+# --- 3. Подписи: исполнитель сдал работу, проверяющий принял (агрегат снова в работе) ---
+{"type": "action", "user": "morozov", "object": "pump-n3", "action": "sign_work", "meta": {"work": "ТО-2"}}
+{"type": "action", "user": "egorov", "object": "pump-n3", "action": "sign_check", "meta": {"fact_date": "2026-07-05", "note": "Дефектов не выявлено"}}
+
+# --- 4. ЗАВЕРШЕНИЕ ПРОЦЕССА: вывод агрегата из эксплуатации (конечное состояние) ---
+# Действие decommission доступно в состоянии «В эксплуатации» роли проверяющего/слесаря.
+{"type": "action", "user": "egorov", "object": "pump-n3", "action": "decommission", "meta": {"note": "Агрегат выведен из эксплуатации по решению комиссии"}}

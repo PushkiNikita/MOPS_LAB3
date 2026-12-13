@@ -297,10 +297,54 @@ def test_repeat_start_rejected(tor_config):
     assert engine.get_instance("pump-n1").state == "operating"
 
 
+# --- Завершение процесса ------------------------------------------------------
+
+def test_decommission_reaches_final_state(tor_config):
+    """Вывод из эксплуатации переводит процесс агрегата в конечное состояние."""
+    svc, engine, _ = make_service(tor_config)
+    for cmd in [
+        {"type": "start", "user": "morozov", "object": "pump-n3"},
+        {"type": "start", "user": "ilyin", "object": "motor-ed62"},
+        {"type": "start", "user": "morozov", "object": "bearing-pu14"},
+        {"type": "action", "user": "morozov", "object": "pump-n3", "action": "start_maintenance"},
+        {"type": "action", "user": "ilyin", "object": "motor-ed62", "action": "bench_test",
+         "meta": {"insulation": 35}},
+        {"type": "action", "user": "morozov", "object": "bearing-pu14", "action": "bench_test",
+         "meta": {"vibration": 1.9}},
+        {"type": "action", "user": "morozov", "object": "pump-n3", "action": "sign_work"},
+        {"type": "action", "user": "egorov", "object": "pump-n3", "action": "sign_check"},
+    ]:
+        assert svc.send(cmd)["result"] == "accepted"
+    # Вывод из эксплуатации (роль проверяющего) — конечное состояние.
+    entry = svc.send({"type": "action", "user": "egorov", "object": "pump-n3",
+                      "action": "decommission"})
+    assert entry["result"] == "accepted"
+    assert entry["state_after"] == "decommissioned"
+    template = tor_config.templates["pump_unit"]
+    assert template.state("decommissioned").final is True
+    # Из конечного состояния действия не выполняются.
+    entry = svc.send({"type": "action", "user": "egorov", "object": "pump-n3",
+                      "action": "decommission"})
+    assert entry["result"] == "rejected"
+
+
+def test_decommission_requires_role(tor_config):
+    """Вывод из эксплуатации недоступен роли без прав (узел-процесс не завершён)."""
+    from orderproc.loader import build_engine
+
+    engine = build_engine(tor_config)
+    svc = ProcessService(engine, MemoryLog())
+    svc.send({"type": "start", "user": "morozov", "object": "pump-n3"})
+    # ilyin — electrician; в состоянии operating нужны mechanic/inspector.
+    entry = svc.send({"type": "action", "user": "ilyin", "object": "pump-n3",
+                      "action": "decommission"})
+    assert entry["result"] == "rejected"
+    assert "роль" in entry["reason"].lower()
+
+
 # --- Лог JSONL ----------------------------------------------------------------
 
 def test_log_entries_link_commands_and_events(tor_config):
-    """По логу прослеживается команда → событие (cause) и изменения замеров."""
     svc, engine, log = make_service(tor_config)
     svc.send({"type": "start", "user": "morozov", "object": "pump-n1"})
     svc.send({"type": "start", "user": "ilyin", "object": "motor-ed41"})

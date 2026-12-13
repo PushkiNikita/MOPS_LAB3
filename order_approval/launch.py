@@ -42,6 +42,11 @@ def tor_demo() -> None:
           "--file", "demo/tor_commands.jsonl", "--log", "tor_log.jsonl"])
 
 
+def tor_finish() -> None:
+    """Сценарий ЗАВЕРШЕНИЯ процесса агрегата (вывод из эксплуатации)."""
+    _run(["run_tor_finish.py"])
+
+
 def compat_demo() -> None:
     """Демонстрация взаимодействия процессов 3-1-2 (совместимость)."""
     _run(["-m", "orderproc.cli", "--demo", "--log", "demo_log.jsonl"])
@@ -64,6 +69,7 @@ def smoke() -> None:
 
 MENU: list[tuple[str, str, object]] = [
     ("demo", "Демонстрация журнала ТОР (пишет tor_log.jsonl)", tor_demo),
+    ("finish", "Завершение процесса: вывод агрегата из эксплуатации", tor_finish),
     ("tests", "Автотесты (pytest)", tests),
     ("web", "Веб-интерфейс на конфигурации ТОР", web),
     ("compat", "Демонстрация 3-1-2 (совместимость)", compat_demo),

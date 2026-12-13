@@ -114,6 +114,7 @@ python launch.py          # то же самое из order_approval
 
 ```powershell
 python launch.py demo         # демонстрация журнала ТОР → tor_log.jsonl
+python launch.py finish       # сценарий завершения процесса (вывод из эксплуатации)
 python launch.py tests        # автотесты
 python launch.py web          # веб-интерфейс на конфигурации ТОР
 python launch.py smoke        # проверка веб-API
@@ -145,6 +146,44 @@ python run_web.py          # веб-интерфейс на конфигурац
 | 2 | Текущий ремонт компрессора К-2 | дефект узла-электродвигателя (изоляция 2,1 МОм → 18,5), работа другого подвида |
 | 3 | Плановое ТО-2 насоса Н-3 | ТОиР без дефектов на другом насосе |
 | — | Негативный шаг | отказ по роли (пользователь без рабочей роли) |
+
+## Как завершить процесс (`demo/tor_finish.jsonl`)
+
+Процесс **агрегата циклический**: обычное ТОиР возвращает его в состояние
+«В эксплуатации», и он не завершается. Единственное конечное состояние —
+**«Выведен из эксплуатации»**, и попасть в него можно только действием
+`decommission` из состояния «В эксплуатации» (роль — проверяющий или слесарь):
+
+```
+В эксплуатации --decommission--> Выведен из эксплуатации (fin=декомиссия)
+```
+
+У процессов **узлов** (электродвигатель, подшипниковый узел) конечного состояния
+нет вообще — они циклятся (исправен ⇄ ревизия), поэтому «завершить» узел нельзя,
+и это корректно по модели.
+
+Готовый сценарий завершения агрегата:
+
+```powershell
+python run_tor_finish.py     # (или) python launch.py finish
+```
+
+Последовательность команд (`demo/tor_finish.jsonl`):
+
+```json
+{"type": "start",  "user": "morozov", "object": "pump-n3"}
+{"type": "start",  "user": "ilyin",   "object": "motor-ed62"}
+{"type": "start",  "user": "morozov", "object": "bearing-pu14"}
+{"type": "action", "user": "morozov", "object": "pump-n3", "action": "start_maintenance"}
+{"type": "action", "user": "ilyin",   "object": "motor-ed62",   "action": "bench_test", "meta": {"insulation": 35}}
+{"type": "action", "user": "morozov", "object": "bearing-pu14", "action": "bench_test", "meta": {"vibration": 1.9}}
+{"type": "action", "user": "morozov", "object": "pump-n3", "action": "sign_work"}
+{"type": "action", "user": "egorov",  "object": "pump-n3", "action": "sign_check"}
+{"type": "action", "user": "egorov",  "object": "pump-n3", "action": "decommission"}
+```
+
+После последней команды процесс агрегата `pump-n3` переходит в конечное
+состояние `decommissioned`, и действия для него больше не выполняются.
 
 ## Тесты
 
